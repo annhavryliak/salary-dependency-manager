@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Salary Dependency Manager</title>
+  <style>
+    body { font-family: Arial; padding: 20px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+    input, button { margin: 5px; padding: 5px 10px; }
+  </style>
+</head>
+<body>
+  <h1>Salary Dependency Manager</h1>
+
+  <input type="text" id="positionName" placeholder="Назва посади">
+  <button onclick="addPosition()">Додати посаду</button>
+  <button onclick="loadPositions()">Оновити таблицю</button>
+  <button onclick="downloadCSV()">Зберегти CSV</button>
+  <input type="file" id="csvFile">
+  <button onclick="uploadCSV()">Завантажити CSV</button>
+
+  <table id="salaryTable">
+    <thead>
+      <tr>
+        <th>Посада</th>
+        <th>ЗП1</th><th>Бонус1</th><th>Сума1</th>
+        <th>ЗП2</th><th>Бонус2</th><th>Сума2</th>
+        <th>ЗП3</th><th>Бонус3</th><th>Сума3</th>
+        <th>ЗП4</th><th>Бонус4</th><th>Сума4</th>
+        <th>Дії</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+  <script>
+    async function addPosition() {
+      const name = document.getElementById('positionName').value;
+      if (!name) return alert("Введіть назву посади");
+
+      await fetch('/positions/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name })
+      });
+
+      loadPositions();
+    }
+
+    async function loadPositions() {
+      const res = await fetch('/positions/');
+      const data = await res.json();
+
+      const tbody = document.querySelector('#salaryTable tbody');
+      tbody.innerHTML = '';
+
+      for (const [name, pos] of Object.entries(data)) {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${name}</td>` +
+          pos.levels.map(l => `
+            <td>${l.base_salary}</td>
+            <td>${l.bonus}</td>
+            <td>${l.base_salary + l.bonus}</td>
+          `).join('') +
+          `<td><button onclick="deletePosition('${name}')">Видалити</button></td>`;
+        tbody.appendChild(row);
+      }
+    }
+
+    async function deletePosition(name) {
+      await fetch(`/positions/${name}`, { method: 'DELETE' });
+      loadPositions();
+    }
+
+    async function downloadCSV() {
+      const res = await fetch('/export/');
+      const text = await res.text();
+      const blob = new Blob([text], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'salary_data.csv';
+      a.click();
+    }
+
+    async function uploadCSV() {
+      const fileInput = document.getElementById('csvFile');
+      const file = fileInput.files[0];
+      if (!file) return alert("Оберіть файл");
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      await fetch('/import/', {
+        method: 'POST',
+        body: formData
+      });
+
+      loadPositions();
+    }
+
+    loadPositions();
+  </script>
+</body>
+</html>
